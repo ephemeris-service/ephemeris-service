@@ -21,6 +21,7 @@ Privacy rules (nothing here knows why a number is asked for):
 """
 
 import json
+import socket
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -46,6 +47,17 @@ def make_handler(engine):
         protocol_version = "HTTP/1.1"
         server_version = "ephemeris-service/" + API_VERSION
         sys_version = ""
+
+        # -- connection ----------------------------------------------------------------
+        def setup(self):
+            super().setup()
+            # TCP_NODELAY on every accepted connection. A reply is written as headers first and body second (two small
+            # writes); with Nagle's algorithm on, the second write waits for the peer's delayed ACK (about 40 ms) on a
+            # kept-alive connection. Nothing else changes: same bytes, same order.
+            try:
+                self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            except OSError:  # the peer is already gone; the request will fail on its own
+                pass
 
         # -- logging: method, path, status only ------------------------------------
         def log_message(self, fmt, *args):  # noqa: D401
